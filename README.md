@@ -1,4 +1,4 @@
-# Calidad INBRISA
+# Calidad BRINOVA
 Sitio unificado: Inspección de contenedores, Fichas de calidad Contraste y Registro de producto off spec.
 - index.html: portal con pestañas e inicio de sesión Microsoft (MSAL).
 - contenedores.html + shim.js: tablero, lee los Excel de SharePoint en vivo.
