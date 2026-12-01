@@ -246,7 +246,7 @@
     description: 'Une cada OC de la matriz y del historial de recibidas, por mes en planta, con las inspecciones registradas. Excluye anuladas.',
     fn: (matriz, recibidas, inspecciones) => {
       const M = { ene: 1, jan: 1, feb: 2, mar: 3, abr: 4, apr: 4, may: 5, jun: 6, jul: 7, ago: 8, aug: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12, dec: 12 };
-      const norm = (s) => String(s == null ? '' : s).trim().toUpperCase();
+      const norm = (s) => String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase();
       const anioDe = (y) => (Number(y) < 100 ? 2000 + Number(y) : Number(y));
       // devuelve {anio, mes} a partir de un serial de Excel, "oct-26", "24/01/2025" o "8-Jul-23"
       const serial = (s) => {
