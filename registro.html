@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Registro de producto off spec</title>
-<link rel="stylesheet" href="base.css?v=9">
+<link rel="stylesheet" href="base.css?v=11">
 <style>
   body { padding: clamp(1rem, 3vw, 2rem); }
   .wrap { max-width: 44rem; margin-inline: auto; display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
@@ -97,7 +97,10 @@
       <div class="field"><label for="cant">6. Cantidad</label><div class="qty"><input type="number" id="cant" inputmode="decimal" min="0" step="any"><select id="uni" aria-label="Unidad de la cantidad"><option value="Unidades">Unidades</option><option value="Cajas">Cajas</option></select></div></div>
     </div>
 
-    <div class="field"><label for="oc">OC o contenedor de origen (opcional)</label><select id="oc"></select></div>
+    <div class="row">
+      <div class="field"><label for="origen">7. Origen del producto</label><select id="origen"><option value="">Selecciona el origen</option><option value="Contenedores">Contenedores (importación)</option><option value="Empaque">Empaque (producción)</option></select></div>
+      <div class="field"><label for="oc">OC del contenedor <span id="oc-hint">(opcional)</span></label><select id="oc"></select></div>
+    </div>
 
     <div class="field"><label for="obs">Observaciones <span id="obs-req"></span></label><textarea id="obs" maxlength="1000"></textarea></div>
 
@@ -121,16 +124,16 @@
     <h2>Últimos registros</h2>
     <p class="note">Toca un registro para editarlo o agregarle fotos.</p>
     <div class="tw"><table>
-      <thead><tr><th>Fecha</th><th>Producto</th><th>Defecto</th><th class="n">Cantidad</th><th>Tratamiento</th><th class="n">Fotos</th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Origen</th><th>Producto</th><th>Defecto</th><th class="n">Cantidad</th><th>Tratamiento</th><th class="n">Fotos</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
     <p class="note" id="rnote"></p>
   </section>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
-<script src="config.js?v=9"></script>
-<script src="gate.js?v=10"></script>
-<script src="auth.js?v=9"></script>
-<script src="registro.js?v=9"></script>
+<script src="config.js?v=11"></script>
+<script src="gate.js?v=11"></script>
+<script src="auth.js?v=11"></script>
+<script src="registro.js?v=11"></script>
 </body>
 </html>

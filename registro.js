@@ -199,16 +199,18 @@
     if (!$('trat').value) f.push('tratamiento');
     if (!$('fecha').value) f.push('fecha');
     if (!(Number($('cant').value) > 0)) f.push('cantidad');
+    if (!$('origen').value) f.push('origen (contenedores o empaque)');
     if ($('defecto').value === 'Otro' && !$('obs').value.trim()) f.push('observaciones (obligatorias con "Otro")');
     return f;
   }
-  function check() { $('send').disabled = missing().length > 0; $('obs-req').textContent = $('defecto').value === 'Otro' ? '(obligatorio con "Otro")' : '(opcional)'; }
-  ['defecto', 'trat', 'fecha', 'cant', 'obs', 'oc', 'uni'].forEach((id) => { $(id).addEventListener('input', check); $(id).addEventListener('change', check); });
+  function origenUi() { const e = $('origen').value === 'Empaque'; if (e) $('oc').value = ''; $('oc').disabled = e; $('oc-hint').textContent = e ? '(no aplica en empaque)' : '(opcional)'; }
+  function check() { origenUi(); $('send').disabled = missing().length > 0; $('obs-req').textContent = $('defecto').value === 'Otro' ? '(obligatorio con "Otro")' : '(opcional)'; }
+  ['defecto', 'trat', 'fecha', 'cant', 'obs', 'oc', 'uni', 'origen'].forEach((id) => { $(id).addEventListener('input', check); $(id).addEventListener('change', check); });
 
   function clearForm(keepDate) {
     st.sel = null; inp.value = ''; $('picked').textContent = '';
     $('uni').value = 'Unidades';
-    ['defecto', 'trat', 'oc'].forEach((id) => { $(id).value = ''; });
+    ['defecto', 'trat', 'oc', 'origen'].forEach((id) => { $(id).value = ''; });
     $('cant').value = ''; $('obs').value = '';
     if (!keepDate) $('fecha').value = hoy();
     st.news.forEach((p) => URL.revokeObjectURL(p.url)); st.keep.forEach((p) => p.url && URL.revokeObjectURL(p.url));
@@ -248,7 +250,7 @@
     const p = (st.cat[tipo] || []).find((x) => x.cod === f.CodigoProducto) || { cod: f.CodigoProducto || '', desc: f.Title || '', und: f.Unidad || '', cat: '', key: '' };
     pick(p);
     const has = (sel, v) => { if (v && ![...sel.options].some((o) => o.value === v)) sel.appendChild(new Option(v, v)); sel.value = v || ''; };
-    has($('uni'), /caj/i.test(f.Unidad || '') ? 'Cajas' : (!f.Unidad || /^(und?|unid\w*|unidad)$/i.test(f.Unidad) ? 'Unidades' : f.Unidad)); has($('defecto'), f.TipoDefecto); has($('trat'), f.Tratamiento); has($('oc'), f.OC);
+    has($('uni'), /caj/i.test(f.Unidad || '') ? 'Cajas' : (!f.Unidad || /^(und?|unid\w*|unidad)$/i.test(f.Unidad) ? 'Unidades' : f.Unidad)); has($('defecto'), f.TipoDefecto); has($('trat'), f.Tratamiento); has($('oc'), f.OC); $('origen').value = f.Origen || (f.OC ? 'Contenedores' : '');
     $('fecha').value = String(f.FechaDefecto || '').slice(0, 10); $('cant').value = f.Cantidad == null ? '' : f.Cantidad; $('obs').value = f.Observaciones || '';
     let names = []; try { names = JSON.parse(f.Fotos || '[]'); } catch (e) { names = []; }
     st.keep = names.map((n) => ({ n })); drawThumbs(); loadPhotoUrls(id);
@@ -273,7 +275,7 @@
     const fields = {
       Title: p.desc || p.cod, TipoProducto: st.tipo === 'terminado' ? 'Producto terminado' : 'Semielaborado', CodigoProducto: p.cod,
       TipoDefecto: $('defecto').value, FechaDefecto: $('fecha').value + 'T12:00:00Z', Cantidad: Number($('cant').value),
-      Unidad: $('uni').value, Tratamiento: $('trat').value, Observaciones: $('obs').value.trim(), OC: $('oc').value,
+      Unidad: $('uni').value, Tratamiento: $('trat').value, Observaciones: $('obs').value.trim(), Origen: $('origen').value, OC: $('origen').value === 'Empaque' ? '' : $('oc').value,
     };
     $('send').disabled = true; say('Guardando…');
     let id = editing ? editing.id : null, stage = 'registro';
@@ -304,8 +306,8 @@
       its.slice(0, 20).forEach((it) => {
         const f = it.fields, tr = document.createElement('tr'); tr.dataset.id = String(it.id); tr.tabIndex = 0;
         let nf = 0; try { nf = JSON.parse(f.Fotos || '[]').length; } catch (e) { nf = 0; }
-        [String(f.FechaDefecto || '').slice(0, 10), (f.CodigoProducto ? f.CodigoProducto + ' · ' : '') + (f.Title || ''), f.TipoDefecto || '', (f.Cantidad == null ? '' : f.Cantidad) + (f.Unidad ? ' ' + f.Unidad : ''), f.Tratamiento || '', String(nf)].forEach((v, i) => {
-          const td = document.createElement('td'); if (i === 3 || i === 5) td.className = 'n'; td.textContent = v; tr.appendChild(td);
+        [String(f.FechaDefecto || '').slice(0, 10), f.Origen || (f.OC ? 'Contenedores' : '—'), (f.CodigoProducto ? f.CodigoProducto + ' · ' : '') + (f.Title || ''), f.TipoDefecto || '', (f.Cantidad == null ? '' : f.Cantidad) + (f.Unidad ? ' ' + f.Unidad : ''), f.Tratamiento || '', String(nf)].forEach((v, i) => {
+          const td = document.createElement('td'); if (i === 4 || i === 6) td.className = 'n'; td.textContent = v; tr.appendChild(td);
         });
         tr.addEventListener('click', () => startEdit(String(it.id)));
         tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') startEdit(String(it.id)); });

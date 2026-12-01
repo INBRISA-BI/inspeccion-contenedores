@@ -41,7 +41,7 @@
     ]);
     st.off = items.map((x) => x.fields).filter((f) => f.FechaDefecto).map((f) => {
       let nf = 0; try { nf = JSON.parse(f.Fotos || '[]').length; } catch (e) { nf = 0; }
-      return { mes: String(f.FechaDefecto).slice(0, 7), prod: f.Title || '', cod: (f.CodigoProducto || '').trim(), def: f.TipoDefecto || '(sin defecto)', trat: f.Tratamiento || '(sin tratamiento)', q: Number(f.Cantidad) || 0, und: ukind((f.Unidad || '').trim()), oc: String(f.OC || '').trim(), fotos: nf };
+      return { mes: String(f.FechaDefecto).slice(0, 7), prod: f.Title || '', cod: (f.CodigoProducto || '').trim(), def: f.TipoDefecto || '(sin defecto)', trat: f.Tratamiento || '(sin tratamiento)', q: Number(f.Cantidad) || 0, und: ukind((f.Unidad || '').trim()), oc: String(f.OC || '').trim(), org: f.Origen || (f.OC ? 'Contenedores' : 'Sin origen'), fotos: nf };
     });
     st.rec = parseCsv(rec).filter((r) => r.OC);
     [insp, hist].forEach((t) => { if (t) parseCsv(t).forEach((r) => { if (r.OrdenCompra) st.insp.add(String(r.OrdenCompra).trim()); }); });
@@ -66,7 +66,7 @@
   }
 
   function chart(months, cur) {
-    const by = new Map(); st.off.forEach((x) => by.set(x.mes, (by.get(x.mes) || 0) + 1));
+    const by = new Map(); st.off.filter((x) => !$('org').value || x.org === $('org').value).forEach((x) => by.set(x.mes, (by.get(x.mes) || 0) + 1));
     const ks = months.slice().sort().slice(-12), mx = Math.max(1, ...ks.map((k) => by.get(k) || 0)), w = 56, H = 120;
     let s = '<svg viewBox="0 0 ' + ks.length * w + ' ' + (H + 28) + '" width="100%" role="img" aria-label="Registros off spec por mes">';
     ks.forEach((k, i) => { const v = by.get(k) || 0, h = Math.round((v / mx) * H); s += '<rect x="' + (i * w + 10) + '" y="' + (H - h + 4) + '" width="' + (w - 20) + '" height="' + h + '" rx="3" fill="' + (k === cur ? '#c96442' : '#b8b4a6') + '"/><text x="' + (i * w + w / 2) + '" y="' + (H - h) + '" text-anchor="middle">' + v + '</text><text x="' + (i * w + w / 2) + '" y="' + (H + 20) + '" text-anchor="middle">' + MESES[Number(k.slice(5)) - 1].slice(0, 3) + ' ' + k.slice(2, 4) + '</text>'; });
@@ -74,7 +74,7 @@
   }
 
   function show(mes) {
-    const O = ocs(), off = st.off.filter((x) => x.mes === mes);
+    const O = ocs(), org = $('org').value, off = st.off.filter((x) => x.mes === mes && (!org || x.org === org));
     // OC del mes: llegadas en el mes, o con registros off spec del mes
     const inMonth = [...O.values()].filter((o) => o.ata && mk(o.ata) === mes);
     const withOff = new Set(off.filter((x) => x.oc).map((x) => x.oc));
@@ -96,7 +96,8 @@
     const aI = avg(perOc.filter((x) => x.insp)), aN = avg(perOc.filter((x) => !x.insp));
 
     const kp = [
-      [off.length, 'registros off spec en ' + mlabel(mes)],
+      [off.length, 'registros off spec en ' + mlabel(mes) + (org ? ' (' + org.toLowerCase() + ')' : '')],
+      [st.off.filter((x) => x.mes === mes && x.org === 'Contenedores').length + ' · ' + st.off.filter((x) => x.mes === mes && x.org === 'Empaque').length, 'contenedores · empaque' + (st.off.some((x) => x.mes === mes && x.org === 'Sin origen') ? ' (' + st.off.filter((x) => x.mes === mes && x.org === 'Sin origen').length + ' sin origen)' : '')],
       [nPhoto + ' de ' + off.length, 'registros con foto'],
       [inMonth.length, 'OC recibidas en el mes'],
       [inMonth.length ? pct((insMes / inMonth.length) * 100) : '—', 'OC inspeccionadas (' + insMes + ' de ' + inMonth.length + ')'],
@@ -124,7 +125,7 @@
     $('gate').style.display = 'none'; $('main').hidden = false;
     const O = ocs(), ms = new Set([...st.off.map((x) => x.mes), ...[...O.values()].filter((o) => o.ata).map((o) => mk(o.ata)), mk(new Date())]);
     const sel = $('mes'); [...ms].sort().reverse().forEach((k) => sel.appendChild(new Option(mlabel(k), k)));
-    sel.value = mk(new Date()); sel.addEventListener('change', () => show(sel.value)); show(sel.value);
+    sel.value = mk(new Date()); sel.addEventListener('change', () => show(sel.value)); $('org').addEventListener('change', () => show(sel.value)); show(sel.value);
     $('refresh').addEventListener('click', refresh);
   }
   async function refresh() {
