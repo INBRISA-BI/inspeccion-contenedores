@@ -18,7 +18,7 @@ window.APP_CONFIG = {
   // Biblioteca de SharePoint (drive) donde viven los archivos y el Id de cada archivo
   driveId: 'b!SmRLu76aXE6slyY60dxlZYGy-CKjnExIqBuhfV9qRi87jVvb3AprSpErISiudpJv',
   files: {
-    matriz: '01LSQ5723TR5LRXLVXIFBLNVTDW3SAFOUB',        // Matriz de compras internacionales.xlsx (original, solo lectura)
+    matriz: '01LSQ572YKA2EATZM7CNCL5RYJ77BI4YQI',        // Matriz_de_compras_internacionales.xlsx (única matriz vigente desde 1/12/2026, solo lectura)
     recibidas: '01LSQ5727FNEJXJKYFW5CZBG27VEIFCR5B',     // Recibidas resumen.csv (flujo diario 10 pm)
     inspecciones: '01LSQ5724N3EP2SOAWKFHKDE5CKRY3UPNZ',
     historial: '01LSQ5722NTXLFAUEW6NALFKUOT6DPY23T'   // Inspecciones historial.csv (inspecciones antiguas ya depuradas de la lista)   // Inspecciones resumen.csv (flujo diario 10 pm)
