@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cédulas de pallets</title>
+<link rel="stylesheet" href="base.css?v=11">
+<style>
+:root{--bg:var(--color-bg,#fff);--panel:var(--color-panel,#fff);--ink:var(--color-fg,#111);--muted:var(--color-fg-muted,#666);--line:var(--color-border-line,#ddd);--bad:var(--color-bad,#b00020);--hover:var(--cds-surface-hover,rgba(127,127,127,.12))}
+*{box-sizing:border-box}
+body{padding:clamp(1rem,3vw,2rem) clamp(1rem,3vw,2rem) 6rem}
+.wrap{max-width:80rem;margin-inline:auto;display:flex;flex-direction:column;gap:1rem}
+h1{margin:0;font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title,1.5rem)}
+h2{margin:0;font-size:1.0625rem;font-weight:600}
+.sub{margin:.375rem 0 0;color:var(--muted);max-width:70ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--cds-radius,8px)}
+.controls{display:grid;grid-template-columns:minmax(9rem,12rem) minmax(16rem,1fr) minmax(11rem,16rem) auto;gap:.75rem;align-items:end;padding:1rem}
+.field{display:flex;flex-direction:column;gap:.3125rem;min-width:0}
+.field>label{font-size:var(--cds-font-size-caption,.8125rem);color:var(--muted)}
+select,input[type=text],input[type=search],input[type=number]{font:inherit;width:100%;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:var(--cds-radius,8px);padding:.5rem .75rem;min-height:2.75rem}
+select:disabled{opacity:.55}
+.status{margin:0;font-size:var(--cds-font-size-caption,.8125rem);color:var(--muted)}
+.msg{margin:0;padding:.625rem .875rem;border-radius:var(--cds-radius,8px);border:1px solid var(--line);background:var(--panel)}
+.msg.bad{color:var(--bad);border-color:var(--bad)}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:1rem;align-items:start}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;padding:1rem 1rem .5rem}
+.count{font-size:var(--cds-font-size-caption,.8125rem);color:var(--muted);font-variant-numeric:tabular-nums}
+.toolbar{display:flex;gap:.5rem;flex-wrap:wrap;padding:.25rem 1rem .75rem}
+.toolbar input{flex:1 1 12rem;width:auto}
+.tw{overflow:auto;max-height:62vh;border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:var(--panel);text-align:left;font-size:var(--cds-font-size-caption,.8125rem);font-weight:600;color:var(--muted);padding:.5rem .625rem;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+td{padding:.4375rem .625rem;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.off td{opacity:.5}
+.n{text-align:right;white-space:nowrap}
+input[type=checkbox]{width:1.25rem;height:1.25rem}
+td label{display:block;cursor:pointer}
+.desc{font-weight:500}
+.code{display:block;font-size:.75rem;color:var(--muted)}
+td input[type=number]{width:5.25rem;min-height:2.25rem;text-align:right;padding:.25rem .5rem}
+.hint{margin:0;padding:.625rem 1rem .875rem;font-size:var(--cds-font-size-caption,.8125rem);color:var(--muted);border-top:1px solid var(--line)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.75rem;padding:.375rem 1rem 1rem;max-height:78vh;overflow:auto}
+.empty{grid-column:1/-1;padding:1.75rem .5rem;text-align:center;color:var(--muted)}
+.sheet{position:relative;container-type:inline-size;aspect-ratio:11/8.5;background:#fff;color:#000;border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.18);overflow:hidden;font-family:Calibri,Carlito,sans-serif;font-weight:700}
+.sheet .in{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 10.7%}
+.sheet .d{line-height:1.22;overflow-wrap:anywhere}
+.sheet .c,.sheet .l{line-height:1.22;font-size:6.82cqw;margin-top:3.03cqw}
+.sheet .x{position:absolute;top:2.5cqw;right:2.5cqw;font-size:3.4cqw;font-family:sans-serif;background:#111;color:#fff;border-radius:999px;padding:.4cqw 2cqw}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);z-index:5}
+.bar-in{max-width:80rem;margin:0 auto;padding:.625rem clamp(1rem,3vw,2rem);display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.bar-text{display:flex;flex-direction:column;min-width:0;flex:1 1 18rem}
+.bar-text span{font-size:var(--cds-font-size-caption,.8125rem);color:var(--muted)}
+.bar-btns{display:flex;gap:.5rem;flex-wrap:wrap}
+.ic-login:disabled,.ic-btn2:disabled{opacity:.5;cursor:not-allowed}
+#gate{text-align:center;padding:2rem 0}
+#gate p{color:var(--muted)}
+#print{display:none}
+@media (max-width:900px){.controls{grid-template-columns:1fr 1fr}.field.wide{grid-column:1/-1}.grid{grid-template-columns:1fr}.tw{max-height:50vh}}
+@media (max-width:520px){.controls{grid-template-columns:1fr}}
+@media print{
+  @page{size:letter landscape;margin:0}
+  html,body{background:#fff!important;padding:0!important;margin:0!important;height:auto!important;display:block!important}
+  body>*:not(#print){display:none!important}
+  #print{display:block}
+  .ps{width:11in;height:8.45in;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 1.18in;break-after:page;page-break-after:always;overflow:hidden;font-family:Calibri,Carlito,sans-serif;font-weight:700;color:#000;background:#fff}
+  .ps:last-child{break-after:auto;page-break-after:auto}
+  .ps div{line-height:1.22}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Cédulas de pallets</h1>
+    <p class="sub">Elige una exportación del programa y marca los productos. Cada producto sale en una hoja horizontal con su descripción, el espacio para anotar las cajas y el destino.</p>
+  </header>
+
+  <div id="gate" hidden>
+    <p id="gate-msg">Inicia sesión con tu cuenta de Microsoft para leer el programa de exportaciones.</p>
+    <button class="ic-login" id="btn-login" type="button">Iniciar sesión con Microsoft</button>
+  </div>
+
+  <div id="app" hidden>
+    <section class="card controls" aria-label="Origen de los datos">
+      <div class="field"><label for="month">Programa del mes</label><select id="month" disabled><option>Cargando…</option></select></div>
+      <div class="field wide"><label for="exp">Exportación</label><select id="exp" disabled><option>Cargando…</option></select></div>
+      <div class="field"><label for="lugar">Lugar (destino)</label><input id="lugar" type="text" maxlength="40" autocomplete="off" placeholder="Ej. HONDURAS"></div>
+      <div class="field"><button id="refresh" type="button" class="ic-btn2">Actualizar</button></div>
+    </section>
+    <p id="status" class="status" role="status"></p>
+    <p id="notice" class="msg" hidden></p>
+
+    <main class="grid">
+      <section class="card" aria-labelledby="h-prod">
+        <div class="head"><h2 id="h-prod">Productos de la exportación</h2><span id="count" class="count"></span></div>
+        <div class="toolbar">
+          <input id="filter" type="search" placeholder="Buscar producto o código" aria-label="Buscar producto o código">
+          <button id="all" type="button" class="ic-btn2">Marcar todos</button>
+          <button id="none" type="button" class="ic-btn2">Quitar todos</button>
+        </div>
+        <div class="tw">
+          <table>
+            <thead><tr><th><span class="sr">Imprimir</span></th><th>Producto</th><th class="n">Cantidad</th><th class="n">Cajas por pallet</th><th class="n">Hojas</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="hint">Cantidad y cajas por pallet se pueden corregir aquí, pero solo sirven de referencia: no se imprimen ni se guardan en el Excel. La hoja sale con las cajas en blanco para anotarlas a mano.</p>
+      </section>
+      <section class="card" aria-labelledby="h-prev">
+        <div class="head"><h2 id="h-prev">Vista previa</h2><span id="pcount" class="count"></span></div>
+        <div id="preview" class="preview"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="bar" id="bar" hidden>
+  <div class="bar-in">
+    <div class="bar-text"><strong id="bar-n">0 hojas</strong><span>Imprimir abre la ventana de impresión con las hojas en horizontal, tamaño carta. También puedes descargar el Word.</span></div>
+    <div class="bar-btns">
+      <button id="dl" type="button" class="ic-btn2" disabled>Descargar Word</button>
+      <button id="pr" type="button" class="ic-login" disabled>Imprimir</button>
+    </div>
+  </div>
+</div>
+<div id="print" aria-hidden="true"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+<script src="config.js?v=11"></script>
+<script src="gate.js?v=11"></script>
+<script src="auth.js?v=11"></script>
+<script>
+function norm(s) {
+  return String(s == null ? "" : s).trim().toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+function fmtDay(d) { return d.getDate() + " " + MESES[d.getMonth()]; }
+
+function groupExports(rows) {
+  var map = {}, list = [];
+  rows.forEach(function (r) {
+    var key = r.cliente + "|" + r.orden;
+    var g = map[key];
+    if (!g) {
+      g = map[key] = { key: key, cliente: r.cliente, orden: r.orden, min: r.fecha, max: r.fecha, byCode: {}, products: [] };
+      list.push(g);
+    }
+    if (r.fecha < g.min) g.min = r.fecha;
+    if (r.fecha > g.max) g.max = r.fecha;
+    var p = g.byCode[r.code];
+    if (!p) {
+      p = g.byCode[r.code] = { code: r.code, desc: r.desc, cant: 0, cpp: r.cpp };
+      g.products.push(p);
+    }
+    p.cant += r.cant || 0;
+  });
+  list.forEach(function (g) {
+    g.dates = g.min.getTime() === g.max.getTime() ? fmtDay(g.min) : fmtDay(g.min) + " a " + fmtDay(g.max);
+    g.label = g.cliente + " · OC " + (g.orden || "sin número") + " · " + g.dates + " · " + g.products.length + " productos";
+  });
+  list.sort(function (a, b) { return a.min - b.min || (a.cliente < b.cliente ? -1 : 1); });
+  return list;
+}
+
+/* Tamaños (pt) para que cada cédula quepa en una sola hoja horizontal carta */
+var BOX_PT = 54, GAP_PT = 24, AREA_W = 650, AREA_H = 380;
+function lines(text, pt) {
+  var cpl = Math.max(4, Math.floor(AREA_W / (pt * 0.62))), n = 1, cur = 0;
+  String(text).split(/\s+/).forEach(function (w) {
+    if (!w) return;
+    if (cur === 0) { cur = w.length; }
+    else if (cur + 1 + w.length <= cpl) { cur += 1 + w.length; }
+    else { n++; cur = w.length; }
+    while (cur > cpl) { n++; cur -= cpl; }
+  });
+  return n;
+}
+function lugarPt(len) { return len <= 20 ? BOX_PT : len <= 26 ? 44 : 36; }
+function descPt(desc, lugar) {
+  var sizes = [60, 54, 48, 44, 40, 36, 32], used = BOX_PT * 1.22 + lugarPt(lugar.length) * 1.22 + GAP_PT * 2;
+  for (var i = 0; i < sizes.length; i++) {
+    if (lines(desc, sizes[i]) * sizes[i] * 1.22 + used <= AREA_H) return sizes[i];
+  }
+  return sizes[sizes.length - 1];
+}
+
+var BLANK = "__________ CAJAS";
+
+function expand(items) {
+  var out = [];
+  items.forEach(function (it) { for (var k = 0; k < it.copies; k++) out.push(it); });
+  return out;
+}
+
+function buildDoc(D, items, lugar) {
+  var place = String(lugar || "").trim().toUpperCase();
+  var pages = expand(items), kids = [];
+  pages.forEach(function (it, i) {
+    var dp = descPt(it.desc, place);
+    function run(t, pt) { return new D.TextRun({ text: t, bold: true, size: Math.round(pt * 2), font: "Calibri" }); }
+    kids.push(new D.Paragraph({ alignment: D.AlignmentType.CENTER, pageBreakBefore: i > 0, spacing: { after: GAP_PT * 20 }, children: [run(it.desc.toUpperCase(), dp)] }));
+    kids.push(new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { after: GAP_PT * 20 }, children: [run(BLANK, BOX_PT)] }));
+    kids.push(new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [run(place, lugarPt(place.length))] }));
+  });
+  return new D.Document({
+    creator: "Cédulas de pallets",
+    title: "Cédulas de pallets",
+    sections: [{
+      properties: {
+        verticalAlign: D.VerticalAlign.CENTER,
+        page: {
+          size: { width: 12240, height: 15840, orientation: D.PageOrientation.LANDSCAPE },
+          margin: { top: 1701, right: 1417, bottom: 1701, left: 1417, header: 708, footer: 708 }
+        }
+      },
+      children: kids
+    }]
+  });
+}
+
+function safeName(s) { return String(s).replace(/[^\p{L}\p{N} ._-]/gu, "").replace(/\s+/g, " ").trim(); }
+
+
+(function () {
+  var CFG = window.APP_CONFIG;
+  var GRAPH = "https://graph.microsoft.com/v1.0";
+  var SCOPES = ["Files.Read.All"];
+  var LOGIN_SCOPES = ["Files.Read.All", "Sites.ReadWrite.All"];
+  var FOLDER = "Reestructuración Documental/Procesos y documentos SGC (Evidencias de Ejecución)/6- Producción/Programas de producción/Exportaciones";
+  var $ = function (id) { return document.getElementById(id); };
+  var S = { months: [], month: null, exports: [], exp: null, items: [], countries: {}, filter: "", readAt: null, busy: false, rowsCount: 0 };
+
+  function setStatus(t) { $("status").textContent = t; }
+  function notice(t, bad) { var n = $("notice"); if (!t) { n.hidden = true; return; } n.textContent = t; n.className = "msg" + (bad ? " bad" : ""); n.hidden = false; }
+
+  async function graph(path, as) {
+    var t = await window.icAuth.token(SCOPES);
+    if (!t) { var e0 = new Error("login"); e0.needLogin = true; throw e0; }
+    var r = await fetch(GRAPH + path, { headers: { Authorization: "Bearer " + t } });
+    if (r.status === 401 || r.status === 403) { var e1 = new Error("Sin permiso (" + r.status + ")"); e1.denied = true; throw e1; }
+    if (!r.ok) throw new Error("Graph " + r.status);
+    return as === "buf" ? r.arrayBuffer() : r.json();
+  }
+
+  function errText(e) {
+    if (e && e.denied) return "Tu cuenta no tiene permiso para leer la carpeta de Exportaciones en SharePoint.";
+    if (e && e.consent) return e.message;
+    return "No se pudo leer el programa (" + ((e && e.message) || "error") + "). Pulsa Actualizar para reintentar.";
+  }
+
+  /* ---- lectura del Excel ---- */
+  function toDate(v) {
+    if (typeof v === "number" && v > 20000) {
+      var d = new Date(Math.round((v - 25569) * 864e5));
+      return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    }
+    var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(v).trim());
+    return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
+  }
+  function num(v) { var n = parseFloat(String(v).replace(/,/g, "")); return isNaN(n) ? null : n; }
+
+  function parseProgram(aoa) {
+    var col = null, rows = [];
+    for (var i = 0; i < aoa.length; i++) {
+      var r = aoa[i];
+      if (!col) {
+        var names = r.map(norm);
+        if (names.indexOf("fecha programada") >= 0 && names.indexOf("codigo") >= 0) {
+          col = {};
+          names.forEach(function (n, k) {
+            if (n === "fecha programada") col.fecha = k; else if (n === "codigo") col.codigo = k;
+            else if (n === "descripcion") col.desc = k; else if (n === "cantidad") col.cant = k;
+            else if (n === "cliente") col.cliente = k; else if (n.indexOf("orden") === 0) col.orden = k;
+            else if (n === "cajas x pallet") col.cpp = k;
+          });
+        }
+        continue;
+      }
+      var f = toDate(r[col.fecha]), code = String(r[col.codigo] == null ? "" : r[col.codigo]).trim(), cli = String(r[col.cliente] == null ? "" : r[col.cliente]).trim();
+      if (!f || !code || !cli) continue;
+      var cpp = col.cpp == null ? null : num(r[col.cpp]);
+      rows.push({
+        fecha: f, code: code, desc: String(r[col.desc] || "").replace(/\s+/g, " ").trim(),
+        cant: col.cant == null ? null : num(r[col.cant]), cpp: cpp && cpp > 0 ? cpp : null,
+        cliente: cli, orden: col.orden == null ? "" : String(r[col.orden] == null ? "" : r[col.orden]).trim()
+      });
+    }
+    return rows;
+  }
+  function parseCountries(aoa) {
+    var map = {};
+    aoa.forEach(function (r) { var a = String(r[0] || "").trim(), b = String(r[1] || "").trim(); if (a && b) map[b.toUpperCase()] = a.toUpperCase(); });
+    return map;
+  }
+
+  async function loadMonths() {
+    var enc = FOLDER.split("/").map(encodeURIComponent).join("/");
+    var j = await graph("/drives/" + CFG.driveId + "/root:/" + enc + ":/children?$select=id,name&$top=200");
+    var out = [];
+    (j.value || []).forEach(function (f) {
+      var m = /^(\d{4}\.\d{2}) Programa exportaciones( V\d+)?\.xlsx$/.exec(f.name);
+      if (m) out.push({ label: m[1] + (m[2] || ""), id: f.id });
+    });
+    out.sort(function (a, b) { return a.label < b.label ? -1 : a.label > b.label ? 1 : 0; });
+    if (!out.length) throw new Error("no se encontraron programas en la carpeta");
+    S.months = out;
+  }
+
+  async function loadMonth() {
+    var m = S.months.filter(function (x) { return x.label === S.month; })[0];
+    var buf = await graph("/drives/" + CFG.driveId + "/items/" + m.id + "/content", "buf");
+    var wb = XLSX.read(buf, { type: "array" });
+    var ws = wb.Sheets["Programa"];
+    if (!ws) throw new Error("el libro no tiene la hoja Programa");
+    var rows = parseProgram(XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" }));
+    S.exports = groupExports(rows); S.rowsCount = rows.length;
+    S.countries = wb.Sheets["Hoja2"] ? parseCountries(XLSX.utils.sheet_to_json(wb.Sheets["Hoja2"], { header: 1, raw: true, defval: "" })) : {};
+    S.readAt = new Date();
+  }
+
+  /* ---- pantalla ---- */
+  function fillMonths() {
+    var sel = $("month"); sel.textContent = "";
+    S.months.slice().reverse().forEach(function (m) { var o = document.createElement("option"); o.value = m.label; o.textContent = m.label; sel.appendChild(o); });
+    sel.value = S.month; sel.disabled = false;
+  }
+  function fillExports(keepKey) {
+    var sel = $("exp"); sel.textContent = "";
+    if (!S.exports.length) {
+      var o0 = document.createElement("option"); o0.textContent = "Este mes no tiene exportaciones"; sel.appendChild(o0); sel.disabled = true;
+      S.exp = null; S.items = []; render(); return;
+    }
+    S.exports.forEach(function (g) { var o = document.createElement("option"); o.value = g.key; o.textContent = g.label; sel.appendChild(o); });
+    sel.disabled = false;
+    var pick = S.exports.filter(function (g) { return g.key === keepKey; })[0] || S.exports[0];
+    sel.value = pick.key; chooseExport(pick.key);
+  }
+  function chooseExport(key) {
+    S.exp = S.exports.filter(function (g) { return g.key === key; })[0];
+    S.items = S.exp.products.map(function (p) { return { code: p.code, desc: p.desc, cant: p.cant, cpp: p.cpp, on: true, copies: 1 }; });
+    $("lugar").value = S.countries[S.exp.cliente.toUpperCase()] || S.exp.cliente.toUpperCase();
+    render();
+  }
+  function shown() { var q = norm(S.filter); return S.items.filter(function (it) { return !q || norm(it.code + " " + it.desc).indexOf(q) >= 0; }); }
+  function totals() { var p = 0, s = 0; S.items.forEach(function (it) { if (it.on) { p++; s += it.copies; } }); return { prods: p, sheets: s }; }
+
+  function numCell(it, val, label, set) {
+    var td = document.createElement("td"); td.className = "n";
+    var inp = document.createElement("input"); inp.type = "number"; inp.min = "0"; inp.step = "any"; inp.value = val == null ? "" : val; inp.placeholder = "–";
+    inp.setAttribute("aria-label", label + " de " + it.desc);
+    inp.addEventListener("change", function () { var v = parseFloat(inp.value); var ok = !isNaN(v) && v >= 0; set(ok ? v : null); inp.value = ok ? v : ""; });
+    td.appendChild(inp); return td;
+  }
+  function renderRows() {
+    var tb = $("rows"); tb.textContent = "";
+    shown().forEach(function (it) {
+      var i = S.items.indexOf(it), tr = document.createElement("tr"); if (!it.on) tr.className = "off";
+      var td1 = document.createElement("td"), cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "cb" + i; cb.checked = it.on;
+      cb.addEventListener("change", function () { it.on = cb.checked; render(); }); td1.appendChild(cb);
+      var td2 = document.createElement("td"), lb = document.createElement("label"); lb.htmlFor = cb.id;
+      var d = document.createElement("span"); d.className = "desc"; d.textContent = it.desc;
+      var c = document.createElement("span"); c.className = "code"; c.textContent = it.code;
+      lb.appendChild(d); lb.appendChild(c); td2.appendChild(lb);
+      var td3 = numCell(it, it.cant, "Cantidad", function (v) { it.cant = v; });
+      var td4 = numCell(it, it.cpp, "Cajas por pallet", function (v) { it.cpp = v; });
+      var td5 = document.createElement("td"); td5.className = "n";
+      var n = document.createElement("input"); n.type = "number"; n.min = "1"; n.max = "99"; n.value = it.copies; n.setAttribute("aria-label", "Hojas de " + it.desc);
+      n.addEventListener("change", function () { var v = Math.max(1, Math.min(99, parseInt(n.value, 10) || 1)); it.copies = v; n.value = v; renderPreview(); renderBar(); });
+      td5.appendChild(n);
+      [td1, td2, td3, td4, td5].forEach(function (td) { tr.appendChild(td); }); tb.appendChild(tr);
+    });
+  }
+  function renderPreview() {
+    var box = $("preview"), place = $("lugar").value.trim().toUpperCase(), t = totals();
+    box.textContent = "";
+    $("pcount").textContent = t.sheets ? t.sheets + (t.sheets === 1 ? " hoja" : " hojas") : "";
+    var on = S.items.filter(function (it) { return it.on; });
+    if (!on.length) { var e = document.createElement("div"); e.className = "empty"; e.textContent = "Marca al menos un producto para ver su hoja."; box.appendChild(e); return; }
+    on.forEach(function (it) {
+      var s = document.createElement("div"), inn = document.createElement("div"); s.className = "sheet"; inn.className = "in";
+      var d = document.createElement("div"); d.className = "d"; d.textContent = it.desc.toUpperCase(); d.style.fontSize = (descPt(it.desc, place) / 7.92) + "cqw";
+      var c = document.createElement("div"); c.className = "c"; c.textContent = BLANK;
+      var l = document.createElement("div"); l.className = "l"; l.textContent = place; l.style.fontSize = (lugarPt(place.length) / 7.92) + "cqw";
+      inn.appendChild(d); inn.appendChild(c); inn.appendChild(l); s.appendChild(inn);
+      if (it.copies > 1) { var x = document.createElement("span"); x.className = "x"; x.textContent = "×" + it.copies; s.appendChild(x); }
+      box.appendChild(s);
+    });
+  }
+  function renderBar() {
+    var t = totals(), ok = t.sheets > 0 && $("lugar").value.trim().length > 0 && !S.busy;
+    $("bar-n").textContent = t.sheets + (t.sheets === 1 ? " hoja" : " hojas");
+    $("dl").disabled = !ok || !window.docx; $("pr").disabled = !ok;
+    $("count").textContent = t.prods + " de " + S.items.length + " productos marcados";
+  }
+  function render() { renderRows(); renderPreview(); renderBar(); }
+
+  async function refresh() {
+    if (S.busy) return;
+    S.busy = true; $("refresh").disabled = true; notice(null); setStatus("Leyendo el programa en SharePoint…");
+    var keep = S.exp && S.exp.key;
+    try {
+      if (!S.months.length) await loadMonths();
+      if (!S.months.some(function (m) { return m.label === S.month; })) S.month = S.months[S.months.length - 1].label;
+      fillMonths(); await loadMonth(); fillExports(keep);
+      setStatus("Programa " + S.month + " leído a las " + S.readAt.toLocaleTimeString("es-CR", { hour: "numeric", minute: "2-digit" }) + " desde SharePoint · " + S.rowsCount + " líneas · " + S.exports.length + " exportaciones. El archivo original no se copia ni se modifica.");
+    } catch (e) {
+      if (e && e.needLogin) { showLogin(); } else { setStatus("No se pudo leer el programa."); notice(errText(e), true); }
+    } finally { S.busy = false; $("refresh").disabled = false; renderBar(); }
+  }
+
+  function showLogin() { $("gate").hidden = false; $("app").hidden = true; $("bar").hidden = true; }
+
+  /* ---- salida: imprimir y Word ---- */
+  function fillPrint() {
+    var box = $("print"), place = $("lugar").value.trim().toUpperCase(); box.textContent = "";
+    expand(S.items.filter(function (it) { return it.on; })).forEach(function (it) {
+      var s = document.createElement("div"); s.className = "ps";
+      var d = document.createElement("div"); d.textContent = it.desc.toUpperCase(); d.style.fontSize = descPt(it.desc, place) + "pt";
+      var c = document.createElement("div"); c.textContent = BLANK; c.style.fontSize = BOX_PT + "pt"; c.style.marginTop = GAP_PT + "pt";
+      var l = document.createElement("div"); l.textContent = place; l.style.fontSize = lugarPt(place.length) + "pt"; l.style.marginTop = GAP_PT + "pt";
+      s.appendChild(d); s.appendChild(c); s.appendChild(l); box.appendChild(s);
+    });
+  }
+  function doPrint() { fillPrint(); notice("Se abrió la ventana de impresión: elige la impresora y deja el papel en horizontal, tamaño carta, sin márgenes."); setTimeout(function () { window.print(); }, 50); }
+  async function doWord() {
+    var items = S.items.filter(function (it) { return it.on; }), place = $("lugar").value.trim();
+    S.busy = true; renderBar();
+    try {
+      var blob = await window.docx.Packer.toBlob(buildDoc(window.docx, items, place));
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+      a.download = safeName("Cedulas pallets " + S.exp.cliente + " " + (S.exp.orden || "")) + ".docx";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      notice("Word descargado. Ábrelo y usa Archivo, Imprimir.");
+    } catch (e) { notice("No se pudo generar el Word (" + ((e && e.message) || "error") + ").", true); }
+    finally { S.busy = false; renderBar(); }
+  }
+
+  function wire() {
+    $("month").addEventListener("change", function () { S.month = $("month").value; S.exp = null; refresh(); });
+    $("exp").addEventListener("change", function () { chooseExport($("exp").value); });
+    $("lugar").addEventListener("input", function () { renderPreview(); renderBar(); });
+    $("refresh").addEventListener("click", refresh);
+    $("filter").addEventListener("input", function () { S.filter = $("filter").value; renderRows(); });
+    $("all").addEventListener("click", function () { shown().forEach(function (it) { it.on = true; }); render(); });
+    $("none").addEventListener("click", function () { shown().forEach(function (it) { it.on = false; }); render(); });
+    $("dl").addEventListener("click", doWord); $("pr").addEventListener("click", doPrint);
+    $("btn-login").addEventListener("click", function () { window.icAuth.login(LOGIN_SCOPES); });
+    window.addEventListener("message", function (ev) { if (ev.origin === location.origin && ev.data && ev.data.type === "ic-show" && !$("app").hidden) refresh(); });
+  }
+
+  async function boot() {
+    wire();
+    await window.icAuth.init();
+    if (!window.icAuth.account()) { showLogin(); return; }
+    $("gate").hidden = true; $("app").hidden = false; $("bar").hidden = false; renderBar();
+    refresh();
+  }
+  document.addEventListener("DOMContentLoaded", function () { window.icGate(boot); });
+})();
+
+</script>
+</body>
+</html>
