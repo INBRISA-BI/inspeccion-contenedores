@@ -26,7 +26,7 @@
     <button role="tab" id="t-fichas" data-tab="fichas" aria-selected="false">Fichas de calidad</button>
     <button role="tab" id="t-offspec" data-tab="offspec" aria-selected="false">Registro off spec</button>
     <button role="tab" id="t-resumen" data-tab="resumen" aria-selected="false">Resumen off spec</button>
-    <button role="tab" id="t-cedulas" data-tab="cedulas" aria-selected="false">Cédulas de pallets</button>
+<button role="tab" id="t-cedulas" data-tab="cedulas" aria-selected="false">Cédulas de pallets</button>
   </nav>
   <div class="who">
     <span id="who"></span>
@@ -39,14 +39,14 @@
   <iframe id="f-fichas" title="Fichas de calidad"></iframe>
   <iframe id="f-offspec" title="Registro de producto off spec"></iframe>
   <iframe id="f-resumen" title="Resumen de producto off spec"></iframe>
-  <iframe id="f-cedulas" title="Cédulas de pallets"></iframe>
+<iframe id="f-cedulas" title="Cédulas de pallets"></iframe>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
 <script src="config.js?v=9"></script>
 <script src="gate.js?v=10"></script>
 <script src="auth.js?v=9"></script>
 <script>
-  const SRC = { contenedores: 'contenedores.html?v=12', offspec: 'registro.html?v=11', cedulas: 'cedulas.html?v=1', resumen: 'resumen.html?v=11', fichas: window.APP_CONFIG.fichasUrl };
+  const SRC = { contenedores: 'contenedores.html?v=13', offspec: 'registro.html?v=11', cedulas: 'cedulas.html?v=1', resumen: 'resumen.html?v=11', fichas: window.APP_CONFIG.fichasUrl };
   const SCOPES = ['Files.Read.All', 'Sites.ReadWrite.All'];
   const $ = (id) => document.getElementById(id);
   function show(tab) {
@@ -66,6 +66,8 @@
     const first = new URLSearchParams(location.search).get('tab');
     await window.icAuth.init();
     const acc = window.icAuth.account();
+    // Si la sesión de Microsoft caducó (vence a las 24 h), se renueva aquí, en la página principal, con un solo intento por pestaña.
+    if (acc) { let tried = ''; try { tried = sessionStorage.getItem('ic-renew') || ''; } catch (e) { tried = ''; } if (!tried) { try { sessionStorage.setItem('ic-renew', '1'); } catch (e) { /* sin sessionStorage */ } try { await window.icAuth.token(SCOPES); } catch (e) { /* se pedirá al usar la pestaña */ } } }
     $('who').textContent = acc ? (acc.name || acc.username) : '';
     $('login').hidden = !!acc;
     $('logout').hidden = !acc;

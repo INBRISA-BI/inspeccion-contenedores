@@ -30,6 +30,8 @@
     try {
       return (await app.acquireTokenSilent({ scopes: SCOPES, account: accounts[0] })).accessToken;
     } catch (e) {
+      // Sesión caducada: dentro del marco no se puede abrir el login de Microsoft, así que se pide desde la página principal.
+      if (window.top !== window) return null;
       await app.acquireTokenRedirect({ scopes: SCOPES, account: accounts[0] });
       return null;
     }
@@ -52,6 +54,7 @@
     if (h < 0) h = 0;
     const columns = aoa[h].map((c) => String(c).trim());
     const ocI = columns.findIndex((c) => c.toUpperCase() === 'OC');
+    columns.forEach((c, j) => { if (c.toUpperCase() === 'PROVEEDOR') columns[j] = 'PROVEEDOR'; });
     if (ocI >= 0 && !columns.some((c) => c.toUpperCase() === 'PROVEEDOR')) columns[ocI + 1] = 'PROVEEDOR';
     const rows = aoa.slice(h + 1)
       .filter((r) => r.some((c) => String(c).trim() !== ''))
