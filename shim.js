@@ -44,24 +44,6 @@
     return as === 'buf' ? r.arrayBuffer() : as === 'json' ? r.json() : r.text();
   }
 
-  function leerMatriz(buf) {
-    const wb = XLSX.read(buf, { type: 'array', sheets: 'Matriz' });
-    const ws = wb.Sheets['Matriz'];
-    if (!ws) throw new Error('No se encontró la hoja Matriz en el libro.');
-    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
-    const low = (v) => String(v).trim().toLowerCase();
-    let h = aoa.findIndex((r, i) => i < 20 && r.some((c) => low(c) === 'oc') && r.some((c) => low(c) === 'status'));
-    if (h < 0) h = 0;
-    const columns = aoa[h].map((c) => String(c).trim());
-    const ocI = columns.findIndex((c) => c.toUpperCase() === 'OC');
-    columns.forEach((c, j) => { if (c.toUpperCase() === 'PROVEEDOR') columns[j] = 'PROVEEDOR'; });
-    if (ocI >= 0 && !columns.some((c) => c.toUpperCase() === 'PROVEEDOR')) columns[ocI + 1] = 'PROVEEDOR';
-    const rows = aoa.slice(h + 1)
-      .filter((r) => r.some((c) => String(c).trim() !== ''))
-      .map((r) => { const o = {}; columns.forEach((c, j) => { if (c) o[c] = String(r[j] == null ? '' : r[j]).trim(); }); return o; });
-    return { columns, rows };
-  }
-
   function recompute() {
     const ids = ['matriz', 'recibidas', 'inspecciones'];
     const sts = ids.map((i) => state[i].status);
@@ -96,19 +78,29 @@
     const tk = await token();
     if (!tk) { ['matriz', 'recibidas', 'inspecciones'].forEach((i) => { state[i] = { status: 'connect' }; }); return recompute(); }
     const d = CFG.driveId;
+    let wbP = null;
+    const getWb = () => wbP || (wbP = graph('/drives/' + d + '/items/' + CFG.files.matriz + '/content', tk, 'buf').then((b) => window.icMatriz.readWb(b)));
     await Promise.all(['matriz', 'recibidas', 'inspecciones'].map(async (id) => {
       try {
-        const as = id === 'matriz' ? 'buf' : 'text';
-        const raw = await graph('/drives/' + d + '/items/' + CFG.files[id] + '/content', tk, as);
-        const answer = id === 'matriz' ? leerMatriz(raw) : raw.replace(/^﻿/, '');
-        let rows = loaders[id]({ answer }).rows;
-        if (id === 'inspecciones' && CFG.files.historial) {
-          // La lista se depura cada mes: se une el historial guardado con la lista actual (por Id; manda la lista).
-          const hist = await graph('/drives/' + d + '/items/' + CFG.files.historial + '/content', tk, 'text');
-          const m = new Map();
-          loaders[id]({ answer: hist.replace(/^\uFEFF/, '') }).rows.forEach((r) => m.set(r.Id, r));
-          rows.forEach((r) => m.set(r.Id, r));
-          rows = [...m.values()];
+        let rows;
+        if (id === 'matriz') rows = window.icMatriz.matrizRows(await getWb()).rows;
+        else if (id === 'recibidas') {
+          // El historial sale de la hoja Recibidas del mismo libro; el CSV del flujo solo queda de respaldo.
+          let r = null;
+          try { r = window.icMatriz.recibidasRows(await getWb()); } catch (e) { r = null; }
+          if (!r) { const raw = await graph('/drives/' + d + '/items/' + CFG.files.recibidas + '/content', tk, 'text'); r = loaders.recibidas({ answer: raw.replace(/^\uFEFF/, '') }).rows; }
+          rows = r;
+        } else {
+          const raw = await graph('/drives/' + d + '/items/' + CFG.files.inspecciones + '/content', tk, 'text');
+          rows = loaders[id]({ answer: raw.replace(/^\uFEFF/, '') }).rows;
+          if (CFG.files.historial) {
+            // La lista se depura cada mes: se une el historial guardado con la lista actual (por Id; manda la lista).
+            const hist = await graph('/drives/' + d + '/items/' + CFG.files.historial + '/content', tk, 'text');
+            const m = new Map();
+            loaders[id]({ answer: hist.replace(/^\uFEFF/, '') }).rows.forEach((r) => m.set(r.Id, r));
+            rows.forEach((r) => m.set(r.Id, r));
+            rows = [...m.values()];
+          }
         }
         state[id] = { status: 'ok', data: rows };
       } catch (e) {
@@ -118,10 +110,10 @@
       recompute();
     }));
     try {
-      const fechas = await Promise.all(['recibidas', 'inspecciones'].map((id) =>
+      const fechas = await Promise.all(['matriz', 'inspecciones'].map((id) =>
         graph('/drives/' + d + '/items/' + CFG.files[id] + '?select=lastModifiedDateTime', tk, 'json').then((j) => new Date(j.lastModifiedDateTime))));
       const f = new Date(Math.min(...fechas));
-      $('ic-upd').textContent = 'Datos actualizados por el flujo diario: ' + f.toLocaleString('es-CR', { dateStyle: 'short', timeStyle: 'short' }) + ' · Se refresca cada noche a las 10 pm.';
+      $('ic-upd').textContent = 'Matriz leída en vivo del Excel. Inspecciones actualizadas por el flujo diario: ' + new Date(fechas[1]).toLocaleString('es-CR', { dateStyle: 'short', timeStyle: 'short' }) + ' (se refresca cada noche a las 10 pm).';
     } catch (e) { /* opcional */ }
   }
   document.addEventListener('DOMContentLoaded', () => window.icGate(boot));
