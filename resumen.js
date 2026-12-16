@@ -41,7 +41,7 @@
     ]);
     st.off = items.map((x) => ({ ...x.fields, id: String(x.id), _by: ((x.createdBy || {}).user || {}).displayName || '' })).filter((f) => f.FechaDefecto).map((f) => {
       let nf = 0; try { nf = JSON.parse(f.Fotos || '[]').length; } catch (e) { nf = 0; }
-      return { fecha: String(f.FechaDefecto).slice(0, 10), obs: (f.Observaciones || '').trim(), names: (() => { try { return JSON.parse(f.Fotos || '[]'); } catch (e) { return []; } })(), id: f.id, mes: String(f.FechaDefecto).slice(0, 7), prod: f.Title || '', cod: (f.CodigoProducto || '').trim(), def: f.TipoDefecto || '(sin defecto)', trat: f.Tratamiento || '(sin tratamiento)', q: Number(f.Cantidad) || 0, und: ukind((f.Unidad || '').trim()), oc: String(f.OC || '').trim(), org: f.Origen || (f.OC ? 'Contenedores' : 'Sin origen'), fotos: nf, by: f._by };
+      return { prov: f.Proveedor || '', fecha: String(f.FechaDefecto).slice(0, 10), obs: (f.Observaciones || '').trim(), names: (() => { try { return JSON.parse(f.Fotos || '[]'); } catch (e) { return []; } })(), id: f.id, mes: String(f.FechaDefecto).slice(0, 7), prod: f.Title || '', cod: (f.CodigoProducto || '').trim(), def: f.TipoDefecto || '(sin defecto)', trat: f.Tratamiento || '(sin tratamiento)', q: Number(f.Cantidad) || 0, und: ukind((f.Unidad || '').trim()), oc: String(f.OC || '').trim(), org: f.Origen || (f.OC ? 'Contenedores' : 'Sin origen'), fotos: nf, by: f._by };
     });
     // Las OC salen directamente del libro de la matriz (hojas Recibidas y Matriz), sin pasar por el CSV del flujo.
     st.rec = window.icMatriz.todasLasOc(window.icMatriz.readWb(buf)).filter((r) => r.OC);

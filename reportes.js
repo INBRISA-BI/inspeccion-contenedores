@@ -6,8 +6,6 @@
   const MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Setiembre', 'Octubre', 'Noviembre', 'Diciembre'];
   const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const NONE = 'Sin proveedor', SKIP = '__no', REPORTA = 'Dayan Villagra';
-  // Nombres que vienen escritos de varias formas en la matriz
-  const ALIAS = { 'INDUSTRIAS 1A': '1A' };
   const ES = ['1A', 'FULLER', 'INDUSTRIAS CAMPIN', NONE.toUpperCase()]; // los demás salen en inglés (se puede cambiar en pantalla)
   const EN_DEF = { 'Fuera de especificación dimensional': 'Out of dimensional specification', 'Color o tono diferente': 'Color or shade deviation', 'Contaminación o suciedad': 'Contamination or dirt', 'Mal sellado o empaque defectuoso': 'Poor sealing or defective packaging', 'Mal corte o rebaba': 'Bad cut or burrs', 'Peso fuera de rango': 'Weight out of range', 'Etiquetado o codificación incorrecta': 'Incorrect labeling or coding', 'Producto deformado o dañado': 'Deformed or damaged product', 'Humedad u oxidación': 'Moisture or rust', 'Otro': 'Other' };
   const EN_TRAT = { 'Reproceso': 'Rework', 'Reempaque': 'Repacking', 'Reclasificar como segunda calidad': 'Downgraded to second quality', 'Reincorporar al proceso': 'Returned to the process', 'Descarte': 'Scrapped', 'En espera de decisión': 'Pending decision' };
@@ -18,23 +16,26 @@
       expT: 'We request that the supplier take responsibility for the damaged product through one of the following options:\n1. Refund of the affected amount.\n2. Credit note.\n3. Deduction of the amount from the next purchase order.\n4. Replacement of the same quantity with conforming product in the next container.\nWe also expect corrective actions to prevent this type of issue from recurring and/or to detect it before shipment.', corT: '', preT: 'We expect the supplier to implement a quality control that prevents this type of issue from recurring.' },
   };
   const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } return {}; };
-  const clean = (s) => { const k = String(s || '').replace(/\s+/g, ' ').trim().toUpperCase(); return ALIAS[k] || k; };
   const safe = (s) => String(s).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim();
   const langOf = (s) => store('ic-rep-lang')[s] || (ES.includes(s.toUpperCase()) ? 'es' : 'en');
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; };
 
   let cur = null; // { mes, recs }
 
-  // Proveedor: 1) la OC del registro; 2) si no hay OC y el código solo se le compra a un proveedor, ese; 3) sin proveedor.
-  function suppliers() {
-    const { rec } = window.icResumen.data();
-    const byOc = new Map(), byCode = new Map(), all = new Set();
-    rec.forEach((r) => {
-      const p = clean(r.PROVEEDOR); if (!p) return;
-      all.add(p); byOc.set(String(r.OC).trim(), p);
-      const c = String(r.Codigo || '').trim(); if (c) { if (!byCode.has(c)) byCode.set(c, new Set()); byCode.get(c).add(p); }
-    });
-    return { byOc, byCode, all: [...all].sort() };
+  // Proveedor: 1) el guardado en el registro; 2) la OC; 3) la matriz de compras según el producto.
+  let psCache = null;
+  async function suppliers() {
+    if (!psCache) {
+      try {
+        const tk = await window.icAuth.token(['Sites.ReadWrite.All', 'Files.Read.All']), h = { headers: { Authorization: 'Bearer ' + tk } };
+        const site = (await (await fetch(G + '/sites/' + CFG.site.host + ':' + CFG.site.path + '?$select=id', h)).json()).id;
+        let url = G + '/sites/' + site + '/lists/' + CFG.lists.ps + '/items?$expand=fields($select=CodProducto,CodEntrada)&$top=999';
+        const out = [];
+        while (url) { const j = await (await fetch(url, h)).json(); out.push(...j.value.map((i) => i.fields)); url = j['@odata.nextLink'] || null; }
+        psCache = out;
+      } catch (e) { /* sin lista de PS se usa solo el código del producto */ }
+    }
+    return window.icProv.build(window.icResumen.data().rec, psCache || []);
   }
 
   async function translate(text) {
@@ -42,12 +43,13 @@
     try { const t = await self.Translator.create({ sourceLanguage: 'es', targetLanguage: 'en' }); return await t.translate(text); } catch (e) { return null; }
   }
 
-  function open() {
+  async function open() {
     const mes = $('mes').value, { off } = window.icResumen.data();
-    const S = suppliers(), saved = store('ic-rep-sup'), box = $('rep-body');
+    const S = await suppliers(), saved = store('ic-rep-sup'), box = $('rep-body');
     const recs = off.filter((x) => x.mes === mes).sort((a, b) => a.fecha.localeCompare(b.fecha)).map((x) => {
-      let sup = S.byOc.get(x.oc), why = sup ? 'según la OC ' + x.oc : '';
-      if (!sup) { const c = S.byCode.get(x.cod); if (c && c.size === 1) { sup = [...c][0]; why = 'sin OC: es el único proveedor de ese código'; } else why = c ? 'sin OC: varios proveedores venden ese código' : 'sin OC: código sin compras registradas'; }
+      let sup = x.prov ? window.icProv.clean(x.prov) : '', why = sup ? 'guardado en el registro' : '';
+      if (!sup && S.byOc.get(x.oc)) { sup = S.byOc.get(x.oc); why = 'según la OC ' + x.oc; }
+      if (!sup) { const i = S.of(x.cod); if (i.list.length) { sup = i.list[0]; why = i.list.length === 1 ? 'según la matriz de compras' : 'varios proveedores: el de compra más reciente'; } else why = 'sin compras registradas para ese código'; }
       if (saved[x.id]) { sup = saved[x.id]; why = 'elegido por usted'; }
       const mem = store('ic-rep-en');
       return { ...x, sup: sup || NONE, why, prodEn: mem['p:' + (x.cod || x.prod)] || '', obsEn: mem['o:' + x.obs] || '' };

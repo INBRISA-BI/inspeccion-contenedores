@@ -97,6 +97,8 @@
       <div class="field"><label for="cant">6. Cantidad</label><div class="qty"><input type="number" id="cant" inputmode="decimal" min="0" step="any"><select id="uni" aria-label="Unidad de la cantidad"><option value="Unidades">Unidades</option><option value="Cajas">Cajas</option></select></div></div>
     </div>
 
+    <div class="field"><label for="prov">Proveedor</label><select id="prov"><option value="">Sin proveedor</option></select><div class="picked" id="prov-hint" aria-live="polite"></div></div>
+
     <div class="row">
       <div class="field"><label for="origen">7. Origen del producto</label><select id="origen"><option value="">Selecciona el origen</option><option value="Contenedores">Contenedores (importación)</option><option value="Empaque">Empaque (producción)</option></select></div>
       <div class="field"><label for="oc">OC del contenedor <span id="oc-hint">(opcional)</span></label><select id="oc"></select></div>
@@ -136,6 +138,7 @@
 <script src="gate.js?v=14"></script>
 <script src="auth.js?v=14"></script>
 <script src="matriz.js?v=14"></script>
-<script src="registro.js?v=14"></script>
+<script src="proveedores.js?v=1"></script>
+<script src="registro.js?v=19"></script>
 </body>
 </html>

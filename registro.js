@@ -71,8 +71,33 @@
     if (c || r.length) { r.push(c); rows.push(r); }
     return rows;
   }
+  let prov = null, ocList = [], hasProv = false;
+  // La lista de OC muestra las del proveedor elegido (todas si no hay proveedor)
+  function fillOcs(value) {
+    const sel = $('oc'), cur = value !== undefined ? value : sel.value, sup = $('prov').value;
+    sel.replaceChildren(new Option('Sin OC', ''), ...ocList.filter((o) => !sup || window.icProv.clean(o.pr) === sup || o.oc === cur).map((o) => new Option('OC ' + o.oc + (o.pr ? ' · ' + o.pr : ''), o.oc)));
+    if (cur && ![...sel.options].some((o) => o.value === cur)) sel.appendChild(new Option(cur, cur));
+    sel.value = cur || '';
+  }
+  function fillProvs(value, mine) {
+    const sel = $('prov'), own = mine || [], rest = (prov ? prov.all : []).filter((p) => !own.includes(p));
+    sel.replaceChildren(new Option('Sin proveedor', ''));
+    if (own.length) { const a = document.createElement('optgroup'); a.label = 'Proveedores de este producto'; own.forEach((p) => a.appendChild(new Option(p, p))); const b = document.createElement('optgroup'); b.label = 'Otros proveedores'; rest.forEach((p) => b.appendChild(new Option(p, p))); sel.append(a, b); }
+    else rest.forEach((p) => sel.appendChild(new Option(p, p)));
+    if (value && ![...sel.options].some((o) => o.value === value)) sel.appendChild(new Option(value, value));
+    sel.value = value || '';
+  }
+  // Proveedor automático según el producto
+  function autoProv() {
+    const info = prov && st.sel ? prov.of(st.sel.cod) : { list: [] }, own = info.list;
+    fillProvs(own[0] || '', own);
+    const de = info.via === 'material' ? 'del material de este producto' : 'de este producto';
+    $('prov-hint').textContent = !st.sel || !prov ? '' : !own.length ? 'La matriz de compras no tiene proveedor para este producto.' : own.length === 1 ? 'Según la matriz de compras.' : 'Hay ' + own.length + ' proveedores ' + de + '; se puso el de compra más reciente.';
+    const oc = $('oc').value;
+    if (oc && prov && $('prov').value && prov.byOc.get(oc) !== $('prov').value) $('oc').value = '';
+    fillOcs();
+  }
   async function loadOcs() {
-    const sel = $('oc'); sel.replaceChildren(new Option('Sin OC', ''));
     try {
       const buf = await (await g('/drives/' + CFG.driveId + '/items/' + CFG.files.matriz + '/content', null, true)).arrayBuffer();
       const rows = window.icMatriz.todasLasOc(window.icMatriz.readWb(buf));
@@ -82,7 +107,13 @@
         const a = ['Dia en planta', 'Mes en planta', 'ATA', 'ETA'].map((k) => Number(r[k]) || 0).find(Boolean) || 0;
         if (!m.has(oc) || a > m.get(oc).a) m.set(oc, { oc, pr: String(r.PROVEEDOR || '').trim(), a });
       });
-      [...m.values()].sort((a, b) => b.a - a.a || (parseInt(b.oc, 10) || 0) - (parseInt(a.oc, 10) || 0)).forEach((o) => sel.appendChild(new Option('OC ' + o.oc + (o.pr ? ' · ' + o.pr : ''), o.oc)));
+      ocList = [...m.values()].sort((a, b) => b.a - a.a || (parseInt(b.oc, 10) || 0) - (parseInt(a.oc, 10) || 0));
+      let ps = [];
+      try { ps = (await fieldsOf(CFG.lists.ps, 'CodProducto,CodEntrada')).map((i) => i.fields); } catch (x) { /* sin lista de PS se usa solo el código del producto */ }
+      prov = window.icProv.build(rows, ps);
+      if (st.edit) { fillProvs($('prov').value); fillOcs(); }
+      else if (st.sel) autoProv();
+      else { fillProvs(''); fillOcs(); }
     } catch (e) { /* el campo OC es opcional */ }
   }
 
@@ -117,6 +148,7 @@
     st.sel = p; inp.value = p.cod + ' · ' + p.desc; open(false);
     $('picked').textContent = 'Seleccionado: ' + p.desc;
     if (!st.edit) $('uni').value = /caj/i.test(p.und) ? 'Cajas' : 'Unidades';
+    if (!st.edit) autoProv();
     check();
   }
   inp.addEventListener('input', () => { st.sel = null; st.active = -1; $('picked').textContent = ''; render(); check(); });
@@ -208,10 +240,13 @@
   }
   function origenUi() { const e = $('origen').value === 'Empaque'; if (e) $('oc').value = ''; $('oc').disabled = e; $('oc-hint').textContent = e ? '(no aplica en empaque)' : '(opcional)'; }
   function check() { origenUi(); $('send').disabled = missing().length > 0; $('obs-req').textContent = $('defecto').value === 'Otro' ? '(obligatorio con "Otro")' : '(opcional)'; }
+  $('prov').addEventListener('change', () => { const oc = $('oc').value; if (oc && prov && prov.byOc.get(oc) !== $('prov').value) $('oc').value = ''; fillOcs(); $('prov-hint').textContent = ''; });
+  $('oc').addEventListener('change', () => { const p = prov && prov.byOc.get($('oc').value); if (p) { $('prov').value = p; $('prov-hint').textContent = 'Según la OC ' + $('oc').value + '.'; } });
   ['defecto', 'trat', 'fecha', 'cant', 'obs', 'oc', 'uni', 'origen'].forEach((id) => { $(id).addEventListener('input', check); $(id).addEventListener('change', check); });
 
   function clearForm(keepDate) {
     st.sel = null; inp.value = ''; $('picked').textContent = '';
+    $('prov-hint').textContent = ''; fillProvs(''); fillOcs('');
     $('uni').value = 'Unidades';
     ['defecto', 'trat', 'oc', 'origen'].forEach((id) => { $(id).value = ''; });
     $('cant').value = ''; $('obs').value = '';
@@ -253,7 +288,7 @@
     const p = (st.cat[tipo] || []).find((x) => x.cod === f.CodigoProducto) || { cod: f.CodigoProducto || '', desc: f.Title || '', und: f.Unidad || '', cat: '', key: '' };
     pick(p);
     const has = (sel, v) => { if (v && ![...sel.options].some((o) => o.value === v)) sel.appendChild(new Option(v, v)); sel.value = v || ''; };
-    has($('uni'), /caj/i.test(f.Unidad || '') ? 'Cajas' : (!f.Unidad || /^(und?|unid\w*|unidad)$/i.test(f.Unidad) ? 'Unidades' : f.Unidad)); has($('defecto'), f.TipoDefecto); has($('trat'), f.Tratamiento); has($('oc'), f.OC); $('origen').value = f.Origen || (f.OC ? 'Contenedores' : '');
+    has($('uni'), /caj/i.test(f.Unidad || '') ? 'Cajas' : (!f.Unidad || /^(und?|unid\w*|unidad)$/i.test(f.Unidad) ? 'Unidades' : f.Unidad)); has($('defecto'), f.TipoDefecto); has($('trat'), f.Tratamiento); fillProvs(f.Proveedor || (prov && prov.byOc.get(String(f.OC || ''))) || (prov && prov.of(f.CodigoProducto).list[0]) || ''); fillOcs(f.OC || ''); $('prov-hint').textContent = ''; $('origen').value = f.Origen || (f.OC ? 'Contenedores' : '');
     $('fecha').value = String(f.FechaDefecto || '').slice(0, 10); $('cant').value = f.Cantidad == null ? '' : f.Cantidad; $('obs').value = f.Observaciones || '';
     let names = []; try { names = JSON.parse(f.Fotos || '[]'); } catch (e) { names = []; }
     st.keep = names.map((n) => ({ n })); drawThumbs(); loadPhotoUrls(id);
@@ -280,6 +315,7 @@
       TipoDefecto: $('defecto').value, FechaDefecto: $('fecha').value + 'T12:00:00Z', Cantidad: Number($('cant').value),
       Unidad: $('uni').value, Tratamiento: $('trat').value, Observaciones: $('obs').value.trim(), Origen: $('origen').value, OC: $('origen').value === 'Empaque' ? '' : $('oc').value,
     };
+    if (hasProv) fields.Proveedor = $('prov').value;
     $('send').disabled = true; say('Guardando…');
     let id = editing ? editing.id : null, stage = 'registro';
     try {
@@ -327,6 +363,7 @@
     try {
       const cols = (await g(L(CFG.lists.offspec) + '/columns?$select=name,choice')).value;
       const c = (n) => { const x = cols.find((k) => k.name === n); return x && x.choice && x.choice.choices && x.choice.choices.length ? x.choice.choices : null; };
+      hasProv = cols.some((k) => k.name === 'Proveedor');
       d = c('TipoDefecto') || d; t = c('Tratamiento') || t;
     } catch (e) { /* se usan las opciones por defecto */ }
     opts($('defecto'), d, 'Selecciona el defecto'); opts($('trat'), t, 'Selecciona el tratamiento');
