@@ -39,9 +39,9 @@
       pages('/sites/' + site + '/lists/' + CFG.lists.offspec + '/items?$expand=fields&$top=999'),
       g('/drives/' + CFG.driveId + '/items/' + CFG.files.matriz + '/content', 'buf'), dr('inspecciones'), CFG.files.historial ? dr('historial') : Promise.resolve(''),
     ]);
-    st.off = items.map((x) => x.fields).filter((f) => f.FechaDefecto).map((f) => {
+    st.off = items.map((x) => ({ ...x.fields, id: String(x.id), _by: ((x.createdBy || {}).user || {}).displayName || '' })).filter((f) => f.FechaDefecto).map((f) => {
       let nf = 0; try { nf = JSON.parse(f.Fotos || '[]').length; } catch (e) { nf = 0; }
-      return { mes: String(f.FechaDefecto).slice(0, 7), prod: f.Title || '', cod: (f.CodigoProducto || '').trim(), def: f.TipoDefecto || '(sin defecto)', trat: f.Tratamiento || '(sin tratamiento)', q: Number(f.Cantidad) || 0, und: ukind((f.Unidad || '').trim()), oc: String(f.OC || '').trim(), org: f.Origen || (f.OC ? 'Contenedores' : 'Sin origen'), fotos: nf };
+      return { fecha: String(f.FechaDefecto).slice(0, 10), obs: (f.Observaciones || '').trim(), names: (() => { try { return JSON.parse(f.Fotos || '[]'); } catch (e) { return []; } })(), id: f.id, mes: String(f.FechaDefecto).slice(0, 7), prod: f.Title || '', cod: (f.CodigoProducto || '').trim(), def: f.TipoDefecto || '(sin defecto)', trat: f.Tratamiento || '(sin tratamiento)', q: Number(f.Cantidad) || 0, und: ukind((f.Unidad || '').trim()), oc: String(f.OC || '').trim(), org: f.Origen || (f.OC ? 'Contenedores' : 'Sin origen'), fotos: nf, by: f._by };
     });
     // Las OC salen directamente del libro de la matriz (hojas Recibidas y Matriz), sin pasar por el CSV del flujo.
     st.rec = window.icMatriz.todasLasOc(window.icMatriz.readWb(buf)).filter((r) => r.OC);
@@ -139,6 +139,7 @@
     } catch (e) { $('status').textContent = 'No se pudo actualizar. ' + e.message; }
     b.disabled = false;
   }
+  window.icResumen = { data: () => st };
   window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'ic-show' && st.tk && !$('main').hidden) refresh(); });
   function need(msg, nb) { $('gate').style.display = 'block'; $('main').hidden = true; if (msg) $('gate-msg').textContent = msg; $('btn-login').hidden = !!nb; }
   $('btn-login').addEventListener('click', () => window.icAuth.login(SC));
