@@ -49,7 +49,8 @@
       let sup = S.byOc.get(x.oc), why = sup ? 'según la OC ' + x.oc : '';
       if (!sup) { const c = S.byCode.get(x.cod); if (c && c.size === 1) { sup = [...c][0]; why = 'sin OC: es el único proveedor de ese código'; } else why = c ? 'sin OC: varios proveedores venden ese código' : 'sin OC: código sin compras registradas'; }
       if (saved[x.id]) { sup = saved[x.id]; why = 'elegido por usted'; }
-      return { ...x, sup: sup || NONE, why, prodEn: '', obsEn: '' };
+      const mem = store('ic-rep-en');
+      return { ...x, sup: sup || NONE, why, prodEn: mem['p:' + (x.cod || x.prod)] || '', obsEn: mem['o:' + x.obs] || '' };
     });
     cur = { mes, recs, all: S.all };
     $('rep').hidden = false;
@@ -80,10 +81,11 @@
     const en = cur.recs.filter((r) => r.sup !== SKIP && langOf(r.sup) === 'en');
     const tr = el('div');
     if (en.length) {
-      tr.appendChild(el('p', { className: 'note', textContent: 'Textos libres para los reportes en inglés. Revíselos antes de generar' + ('Translator' in self ? '.' : ': este navegador no traduce solo, escriba el texto en inglés.') }));
+      tr.appendChild(el('p', { className: 'note', textContent: 'Textos para los reportes en inglés. Todos deben estar en inglés antes de generar' + ('Translator' in self ? '; revise la traducción.' : ': este navegador no traduce solo, escríbalos aquí.') }));
       en.forEach((r) => {
         const a = el('input', { type: 'text', value: r.prodEn, placeholder: r.prod }), b = el('input', { type: 'text', value: r.obsEn, placeholder: r.obs || 'Sin observaciones' });
-        a.addEventListener('input', () => { r.prodEn = a.value; }); b.addEventListener('input', () => { r.obsEn = b.value; });
+        const keep = (k, v) => { const m = store('ic-rep-en'); m[k] = v; store('ic-rep-en', m); };
+        a.addEventListener('input', () => { r.prodEn = a.value; keep('p:' + (r.cod || r.prod), a.value); }); b.addEventListener('input', () => { r.obsEn = b.value; if (r.obs) keep('o:' + r.obs, b.value); });
         tr.appendChild(el('div', { className: 'bar rep-tr' }, el('div', { className: 'field' }, el('label', { textContent: 'Producto: ' + r.prod }), a), el('div', { className: 'field' }, el('label', { textContent: 'Observaciones: ' + (r.obs || '—') }), b)));
         if (!r.tried && 'Translator' in self) { r.tried = true; translate(r.prod).then((v) => { if (v && !r.prodEn) { r.prodEn = v; a.value = v; } }); translate(r.obs).then((v) => { if (v && !r.obsEn) { r.obsEn = v; b.value = v; } }); }
       });
@@ -206,7 +208,7 @@
       pair(t.oc, r.oc);
       pair(t.trat, lang === 'en' ? EN_TRAT[r.trat] || r.trat : r.trat);
       room(16); d.setFont('helvetica', 'bold').setFontSize(10).setTextColor(90).text(t.obs + ':', M, y); y += 5;
-      box('obs' + (i + 1), lang === 'en' ? r.obsEn || r.obs : r.obs, M, W, 2);
+      box('obs' + (i + 1), lang === 'en' ? r.obsEn : r.obs, M, W, 2);
       const ph = await photos(r, ctx);
       room(ph.length ? 72 : 10);
       text(t.ph, M, W, 10, true); y += 1;
@@ -238,7 +240,11 @@
   function download(blob, name) { const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 
   async function go() {
-    const b = $('rep-go'), msg = $('rep-msg'); b.disabled = true;
+    const b = $('rep-go'), msg = $('rep-msg');
+    // Un reporte en inglés no puede salir con texto en español
+    const faltan = cur.recs.filter((r) => r.sup !== SKIP && langOf(r.sup) === 'en' && (!r.prodEn.trim() || (r.obs && !r.obsEn.trim())));
+    if (faltan.length) { msg.textContent = 'Falta escribir en inglés el producto o las observaciones de ' + faltan.length + (faltan.length === 1 ? ' registro' : ' registros') + ': ' + [...new Set(faltan.map((r) => r.sup))].join(', ') + '.'; return; }
+    b.disabled = true;
     try {
       const folder = await ready(); // primero: el navegador exige que sea justo después del clic
       msg.textContent = 'Generando…';
