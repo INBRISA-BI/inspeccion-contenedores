@@ -81,7 +81,7 @@
     const en = cur.recs.filter((r) => r.sup !== SKIP && langOf(r.sup) === 'en');
     const tr = el('div');
     if (en.length) {
-      tr.appendChild(el('p', { className: 'note', textContent: 'Textos para los reportes en inglés. Todos deben estar en inglés antes de generar' + ('Translator' in self ? '; revise la traducción.' : ': este navegador no traduce solo, escríbalos aquí.') }));
+      tr.appendChild(el('p', { className: 'note', textContent: 'Textos para los reportes en inglés. Lo que quede vacío sale en blanco en el PDF' + ('Translator' in self ? '; revise la traducción.' : ': este navegador no traduce solo, escríbalos aquí.') }));
       en.forEach((r) => {
         const a = el('input', { type: 'text', value: r.prodEn, placeholder: r.prod }), b = el('input', { type: 'text', value: r.obsEn, placeholder: r.obs || 'Sin observaciones' });
         const keep = (k, v) => { const m = store('ic-rep-en'); m[k] = v; store('ic-rep-en', m); };
@@ -168,7 +168,7 @@
     };
     const title = (s) => { room(16); y += 3; d.setFillColor(235, 243, 250).rect(M, y - 4.5, W, 7, 'F'); text(s, M + 2, W - 4, 11, true); y += 3; };
     const qty = (r) => r.q.toLocaleString(lang === 'es' ? 'es-CR' : 'en-US') + ' ' + (lang === 'es' ? r.und.toLowerCase() : ({ Unidades: 'units', Cajas: 'boxes' }[r.und] || r.und));
-    const prod = (r) => (r.cod ? r.cod + ' · ' : '') + (lang === 'en' && r.prodEn ? r.prodEn : r.prod);
+    const prod = (r) => (r.cod ? r.cod + ' · ' : '') + (lang === 'en' ? r.prodEn : r.prod);
     const def = (r) => (lang === 'en' ? EN_DEF[r.def] || r.def : r.def);
     const fdate = (s) => s.split('-').reverse().join('/');
     const [yy, mm] = cur.mes.split('-');
@@ -202,7 +202,7 @@
       text(t.item + ' ' + (i + 1), M, W, 11, true); y += 1;
       pair(t.date, fdate(r.fecha));
       pair(t.code, r.cod);
-      pair(t.prod, lang === 'en' && r.prodEn ? r.prodEn : r.prod);
+      pair(t.prod, lang === 'en' ? r.prodEn : r.prod);
       pair(t.def, def(r));
       pair(t.qty, qty(r));
       pair(t.oc, r.oc);
@@ -241,9 +241,8 @@
 
   async function go() {
     const b = $('rep-go'), msg = $('rep-msg');
-    // Un reporte en inglés no puede salir con texto en español
-    const faltan = cur.recs.filter((r) => r.sup !== SKIP && langOf(r.sup) === 'en' && (!r.prodEn.trim() || (r.obs && !r.obsEn.trim())));
-    if (faltan.length) { msg.textContent = 'Falta escribir en inglés el producto o las observaciones de ' + faltan.length + (faltan.length === 1 ? ' registro' : ' registros') + ': ' + [...new Set(faltan.map((r) => r.sup))].join(', ') + '.'; return; }
+    // En los reportes en inglés, lo que no esté en inglés sale en blanco (editable en el PDF)
+    const faltan = cur.recs.filter((r) => r.sup !== SKIP && langOf(r.sup) === 'en' && (!r.prodEn.trim() || (r.obs && !r.obsEn.trim()))).length;
     b.disabled = true;
     try {
       const folder = await ready(); // primero: el navegador exige que sea justo después del clic
@@ -264,7 +263,7 @@
         else zip.file(yy + '/' + month + '/' + file, blob);
       }
       if (zip) download(await zip.generateAsync({ type: 'blob' }), 'Reportes de calidad ' + cur.mes + '.zip');
-      msg.textContent = names.length + (names.length === 1 ? ' reporte' : ' reportes') + (out ? ' guardados en ' + dir.name + '/' + yy + '/' + month + '.' : ' descargados en un ZIP.') + (ctx.missing ? ' Atención: ' + ctx.missing + ' foto(s) no se pudieron leer.' : '');
+      msg.textContent = names.length + (names.length === 1 ? ' reporte' : ' reportes') + (out ? ' guardados en ' + dir.name + '/' + yy + '/' + month + '.' : ' descargados en un ZIP.') + (faltan ? ' En inglés quedaron en blanco el producto o la descripción de ' + faltan + (faltan === 1 ? ' registro' : ' registros') + ': complételos en el PDF.' : '') + (ctx.missing ? ' Atención: ' + ctx.missing + ' foto(s) no se pudieron leer.' : '');
     } catch (e) { msg.textContent = e.name === 'AbortError' ? 'No se eligió carpeta.' : 'No se pudieron generar los reportes. ' + e.message; }
     b.disabled = false;
   }
